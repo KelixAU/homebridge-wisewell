@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1
+- TDS display is now a setting: light sensor (default), CO2 sensor, or air quality sensor
+- Removed the fault contact sensor; the vendor app shows errors
+
 ## 0.4.0
 - Removed the Dispense switch: the unit carries no dispense or child lock point over the LAN protocol
 - README gains protocol notes and states the dispense and child lock limits

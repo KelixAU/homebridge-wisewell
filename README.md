@@ -14,13 +14,22 @@ One accessory, with these services on it:
 | --- | --- |
 | Hot Water | the 70-95 C hot water setpoint (thermostat with control on, sensor with it off) |
 | Filter 1 / 2 / 3 | remaining filter life, % |
-| Inlet TDS (ppm) | raw water TDS |
-| Outlet TDS (ppm) | treated water TDS |
-| Error | contact sensor, opens when the purifier reports a fault code |
+| Inlet TDS (ppm) | raw water TDS, carrier depends on the TDS display setting |
+| Outlet TDS (ppm) | treated water TDS, same |
 | Cup Small / Medium / Large | cup size switches with radio behaviour, control mode only |
 
-HomeKit has no ppm characteristic, so TDS rides on a light sensor carrying the raw ppm
-number, named to say so. Use "Show as Separate Tiles" in the Home app to pin them.
+## TDS display
+
+HomeKit has no water-quality or TDS characteristic, so the reading has to ride on a standard
+sensor type. Which one is a setting, because each shows up differently in the Home app:
+
+| Setting | What you see | Cost |
+| --- | --- | --- |
+| `light` (default) | the exact ppm number on the tile | the Home app labels it as a light reading, and it stays out of the room summary |
+| `co2` | ppm in the same unit, readable in the accessory details and by Siri ("what's the CO2 level on the purifier") | the tile is labelled as a CO2 sensor, and a CO2 sensor is a misleading name for water |
+| `airquality` | a rating, excellent to poor, in the room summary | no number anywhere; the bands are a rough water-quality scale defined by this plugin, not by Wisewell |
+
+Nothing here is a health measurement. Pick the one whose compromise you prefer.
 
 ## Local only
 
@@ -50,6 +59,7 @@ npm install -g homebridge-wisewell
 | `host` | auto | purifier IP. Leave blank to find it by broadcast; set it if discovery fails or the address changes |
 | `pollInterval` | `3` | seconds between status requests |
 | `showTds` | `true` | set `false` to hide the two TDS services |
+| `tdsAs` | `light` | `light`, `co2` or `airquality`, see above |
 | `enableControl` | `false` | adds the hot water thermostat and the cup size switches |
 | `passcode` | none | only needed if the unit stops handing out its passcode over the LAN |
 
@@ -61,6 +71,7 @@ npm install -g homebridge-wisewell
       "name": "Wisewell",
       "host": "192.168.4.41",
       "pollInterval": 3,
+      "tdsAs": "light",
       "enableControl": true
     }
   ]
@@ -72,6 +83,9 @@ npm install -g homebridge-wisewell
 - **No dispense and no child lock.** Those two live between the front panel and the
   controller inside the unit and are not carried over the LAN protocol at all, so no
   software can drive them. The vendor app cannot either.
+- **No fault reporting.** The unit does report an error code, but HomeKit has nowhere
+  sensible to show a number like that, and a tile for it proved more noise than signal. The
+  Wisewell app is the place to look for errors.
 - **Heater and cooler cannot be switched.** The purifier's data model has no heater or
   cooler points, and the vendor app has no such controls. There is nothing to expose.
 - **UV lamp life is not exposed.** The field reads 0 on a unit that has a UV lamp fitted, so

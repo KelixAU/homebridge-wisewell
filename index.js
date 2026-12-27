@@ -100,6 +100,15 @@ function decode(area) {
   };
 }
 
+// rough water-quality band for the air quality carrier, ppm -> HomeKit rating
+function band(ppm) {
+  if (ppm <= 150) return 1;   // excellent
+  if (ppm <= 300) return 2;   // good
+  if (ppm <= 450) return 3;   // fair
+  if (ppm <= 650) return 4;   // inferior
+  return 5;                   // poor
+}
+
 // ---------- device session ----------
 
 class Device {
@@ -357,17 +366,26 @@ class WisewellPlatform {
 
     [1, 2, 3].forEach((n) => this.svc(acc, S.FilterMaintenance, 'Filter ' + n, 'f' + n));
 
-    if (this.config.showTds !== false) {
-      this.svc(acc, S.LightSensor, 'Inlet TDS (ppm)', 'tds-in');
-      this.svc(acc, S.LightSensor, 'Outlet TDS (ppm)', 'tds-out');
-    } else {
-      ['tds-in', 'tds-out'].forEach((sub) => {
-        const s = acc.getServiceById(S.LightSensor, sub);
-        if (s) acc.removeService(s);
+    // TDS carrier. HomeKit has no TDS characteristic, so the reading rides on a
+    // standard sensor type and each type surfaces in the Home app differently.
+    const tdsAs = ['co2', 'airquality'].indexOf(this.config.tdsAs) === -1 ? 'light' : this.config.tdsAs;
+    const carriers = { light: S.LightSensor, co2: S.CarbonDioxideSensor, airquality: S.AirQualitySensor };
+    [['Inlet', 'tds-in'], ['Outlet', 'tds-out']].forEach(([which, sub]) => {
+      Object.keys(carriers).forEach((mode) => {
+        if (this.config.showTds === false || mode !== tdsAs) {
+          const old = acc.getServiceById(carriers[mode], sub);
+          if (old) acc.removeService(old);
+        }
       });
-    }
+      if (this.config.showTds === false) return;
+      const svc = this.svc(acc, carriers[tdsAs], which + ' TDS (ppm)', sub);
+      if (tdsAs === 'co2') svc.updateCharacteristic(C.CarbonDioxideDetected, 0);
+      if (tdsAs === 'airquality') svc.updateCharacteristic(C.AirQuality, 0);
+    });
 
-    this.svc(acc, S.ContactSensor, 'Error', 'error');
+    // the fault code has no sensible HomeKit home, and the vendor app shows it
+    const oldError = acc.getServiceById(S.ContactSensor, 'error');
+    if (oldError) acc.removeService(oldError);
 
     // the unit has no dispense point on the LAN protocol, so never expose one
     const oldDispense = acc.getServiceById(S.Switch, 'dispense');
@@ -426,14 +444,20 @@ class WisewellPlatform {
     });
 
     if (this.config.showTds !== false) {
-      const inlet = acc.getServiceById(S.LightSensor, 'tds-in');
-      if (inlet) inlet.updateCharacteristic(C.CurrentAmbientLightLevel, Math.max(0.0001, s.inletTds));
-      const outlet = acc.getServiceById(S.LightSensor, 'tds-out');
-      if (outlet) outlet.updateCharacteristic(C.CurrentAmbientLightLevel, Math.max(0.0001, s.outletTds));
+      const push = (sub, value) => {
+        const light = acc.getServiceById(S.LightSensor, sub);
+        if (light) light.updateCharacteristic(C.CurrentAmbientLightLevel, Math.max(0.0001, value));
+        const co2 = acc.getServiceById(S.CarbonDioxideSensor, sub);
+        if (co2) {
+          co2.updateCharacteristic(C.CarbonDioxideLevel, Math.max(0, value));
+          co2.updateCharacteristic(C.CarbonDioxideDetected, 0);
+        }
+        const aq = acc.getServiceById(S.AirQualitySensor, sub);
+        if (aq) aq.updateCharacteristic(C.AirQuality, band(value));
+      };
+      push('tds-in', s.inletTds);
+      push('tds-out', s.outletTds);
     }
-
-    const err = acc.getServiceById(S.ContactSensor, 'error');
-    if (err) err.updateCharacteristic(C.ContactSensorState, s.error === 0 ? 0 : 1);
 
     if (this.config.enableControl) {
       [0, 1, 2].forEach((i) => {

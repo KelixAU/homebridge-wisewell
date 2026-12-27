@@ -29,6 +29,32 @@
         "type": "boolean",
         "default": true
       },
+      "tdsAs": {
+        "title": "TDS display type",
+        "type": "string",
+        "default": "light",
+        "oneOf": [
+          {
+            "title": "Light sensor - exact number, shown on the tile",
+            "enum": [
+              "light"
+            ]
+          },
+          {
+            "title": "CO2 sensor - ppm in the accessory details and to Siri",
+            "enum": [
+              "co2"
+            ]
+          },
+          {
+            "title": "Air quality sensor - a rating in the room summary",
+            "enum": [
+              "airquality"
+            ]
+          }
+        ],
+        "description": "HomeKit has no TDS characteristic. Light sensor keeps the number exact and visible on the tile, but the Home app labels it as light. CO2 carries ppm in the same unit, so Siri can read it out and it shows in the details, but the tile is labelled CO2. Air quality puts a rating (excellent to poor) in the room summary, with no number anywhere."
+      },
       "enableControl": {
         "title": "Enable control",
         "type": "boolean",
