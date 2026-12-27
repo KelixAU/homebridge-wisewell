@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.2
+- New setting, off by default: `tdsAsAccessories` publishes each TDS reading as its own
+  accessory instead of a service on the purifier, so the Home app keeps the two apart
+- Turning the setting off removes the two accessories and puts both readings back on the
+  purifier
+
 ## 0.6.1
 - README only: what the unit's interface does and does not expose, and a note asking Wisewell
   for a master power switch, hot and cold on/off, dispense and the child lock through an API or

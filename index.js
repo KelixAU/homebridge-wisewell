@@ -266,6 +266,8 @@ class WisewellPlatform {
     this.main = null;
     this.cupShift = 2;
     this.cupWanted = null;
+    this.tdsAcc = {};
+    this.tdsKeep = [];
     api.on('didFinishLaunching', () => this.boot());
   }
 
@@ -423,20 +425,22 @@ class WisewellPlatform {
 
     // TDS carrier. HomeKit has no TDS characteristic, so the reading rides on a
     // standard sensor type and each type surfaces in the Home app differently.
+    const separate = !!this.config.tdsAsAccessories && this.config.showTds !== false;
     const tdsAs = ['co2', 'airquality'].indexOf(this.config.tdsAs) === -1 ? 'light' : this.config.tdsAs;
     const carriers = { light: S.LightSensor, co2: S.CarbonDioxideSensor, airquality: S.AirQualitySensor };
     [['Inlet', 'tds-in'], ['Outlet', 'tds-out']].forEach(([which, sub]) => {
       Object.keys(carriers).forEach((mode) => {
-        if (this.config.showTds === false || mode !== tdsAs) {
+        if (separate || this.config.showTds === false || mode !== tdsAs) {
           const old = acc.getServiceById(carriers[mode], sub);
           if (old) acc.removeService(old);
         }
       });
-      if (this.config.showTds === false) return;
+      if (separate || this.config.showTds === false) return;
       const svc = this.svc(acc, carriers[tdsAs], which + ' TDS ppm', sub);
       if (tdsAs === 'co2') svc.updateCharacteristic(C.CarbonDioxideDetected, 0);
       if (tdsAs === 'airquality') svc.updateCharacteristic(C.AirQuality, 0);
     });
+    this.buildTdsAccessories(separate, tdsAs, carriers);
 
     // the fault code has no sensible HomeKit home, and the vendor app shows it
     const oldError = acc.getServiceById(S.ContactSensor, 'error');
@@ -460,7 +464,7 @@ class WisewellPlatform {
 
     if (fresh) this.api.registerPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, [acc]);
     this.main = acc;
-    this.prune(uuid);
+    this.prune([uuid].concat(this.tdsKeep));
   }
 
   // preset buttons: on writes that temperature, off only re-asserts
@@ -488,14 +492,59 @@ class WisewellPlatform {
     if (this.device) this.device.setCup(index, this.cupShift);
   }
 
-  // drop any accessory from the old layout, so Home does not keep eight tiles
-  prune(keepUuid) {
+  // optional: one accessory per TDS reading. The Home app hands a tile to an accessory
+  // rather than to each service inside it, so this is the only way to keep the readings
+  // apart from the purifier; a sensor it cannot control still tends to sit in the room
+  // status strip rather than in the tile grid.
+  buildTdsAccessories(on, tdsAs, carriers) {
+    const S = this.hap.Service;
+    const C = this.hap.Characteristic;
+    const keep = [];
+    this.tdsAcc = {};
+    if (on) {
+      [['Inlet', 'tds-in'], ['Outlet', 'tds-out']].forEach(([which, sub]) => {
+        const uuid = this.uuid('acc-' + sub);
+        const name = which + ' TDS ppm';
+        let a = this.cached.get(uuid);
+        const fresh = !a;
+        if (!a) {
+          a = new this.api.platformAccessory(name, uuid);
+          this.cached.set(uuid, a);
+        }
+        a.getService(S.AccessoryInformation)
+          .setCharacteristic(C.Manufacturer, 'Wisewell')
+          .setCharacteristic(C.Model, 'Model 1')
+          .setCharacteristic(C.SerialNumber, (this.did || this.config.host || 'local') + ' ' + which);
+        Object.keys(carriers).forEach((mode) => {
+          if (mode !== tdsAs) {
+            const old = a.getServiceById(carriers[mode], sub);
+            if (old) a.removeService(old);
+          }
+        });
+        const svc = this.svc(a, carriers[tdsAs], name, sub);
+        if (tdsAs === 'co2') svc.updateCharacteristic(C.CarbonDioxideDetected, 0);
+        if (tdsAs === 'airquality') svc.updateCharacteristic(C.AirQuality, 0);
+        if (fresh) {
+          this.api.registerPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, [a]);
+          this.log.info('added ' + name + ' as its own accessory');
+        }
+        this.tdsAcc[sub] = a;
+        keep.push(uuid);
+      });
+    }
+    this.tdsKeep = keep;
+  }
+
+  // drop any accessory the current settings do not use, so Home does not keep dead ones
+  prune(keep) {
+    const keepSet = new Set(keep);
     const stale = [];
-    this.cached.forEach((a, u) => { if (u !== keepUuid) stale.push(a); });
+    this.cached.forEach((a, u) => { if (!keepSet.has(u)) stale.push(a); });
     if (!stale.length) return;
     this.api.unregisterPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, stale);
     stale.forEach((a) => this.cached.delete(a.UUID));
-    this.log.info('removed ' + stale.length + ' old accessory, everything is on one now');
+    this.log.info('removed ' + stale.length + ' old ' +
+      (stale.length === 1 ? 'accessory' : 'accessories'));
   }
 
   applyStatus(s) {
@@ -512,15 +561,20 @@ class WisewellPlatform {
 
     if (this.config.showTds !== false) {
       const push = (sub, value) => {
-        const light = acc.getServiceById(S.LightSensor, sub);
-        if (light) light.updateCharacteristic(C.CurrentAmbientLightLevel, Math.max(0.0001, value));
-        const co2 = acc.getServiceById(S.CarbonDioxideSensor, sub);
-        if (co2) {
-          co2.updateCharacteristic(C.CarbonDioxideLevel, Math.max(0, value));
-          co2.updateCharacteristic(C.CarbonDioxideDetected, 0);
-        }
-        const aq = acc.getServiceById(S.AirQualitySensor, sub);
-        if (aq) aq.updateCharacteristic(C.AirQuality, band(value));
+        // the reading lives either on the main accessory or on its own one
+        const hosts = [acc];
+        if (this.tdsAcc && this.tdsAcc[sub]) hosts.push(this.tdsAcc[sub]);
+        hosts.forEach((h) => {
+          const light = h.getServiceById(S.LightSensor, sub);
+          if (light) light.updateCharacteristic(C.CurrentAmbientLightLevel, Math.max(0.0001, value));
+          const co2 = h.getServiceById(S.CarbonDioxideSensor, sub);
+          if (co2) {
+            co2.updateCharacteristic(C.CarbonDioxideLevel, Math.max(0, value));
+            co2.updateCharacteristic(C.CarbonDioxideDetected, 0);
+          }
+          const aq = h.getServiceById(S.AirQualitySensor, sub);
+          if (aq) aq.updateCharacteristic(C.AirQuality, band(value));
+        });
       };
       push('tds-in', s.inletTds);
       push('tds-out', s.outletTds);
