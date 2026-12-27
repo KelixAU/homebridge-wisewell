@@ -25,26 +25,14 @@ sensor type. Which one is a setting, because each shows up differently in the Ho
 
 | Setting | What you see | Cost |
 | --- | --- | --- |
-| `light` (default) | the exact ppm number on the tile | the Home app labels it as a light reading, which is the wrong label for water |
-| `co2` | ppm in the same unit, readable in the accessory details and by Siri ("what's the CO2 level on the purifier") | the tile is labelled as a CO2 sensor, and a CO2 sensor is a misleading name for water |
+| `light` (default) | the exact ppm number, and the readings are listed in the Home app's Light summary for the room | the Home app labels it as a light reading, which is the wrong label for water |
+| `co2` | ppm in the same unit, readable in the accessory details and by Siri ("what's the CO2 level on the purifier") | it is labelled as a CO2 sensor, and a CO2 sensor is a misleading name for water |
 | `airquality` | a rating, excellent to poor, in the room summary | no number anywhere; the bands are a rough water-quality scale defined by this plugin, not by Wisewell |
 
 Nothing here is a health measurement. Pick the one whose compromise you prefer.
 
-### One accessory per reading
-
-The Home app gives a tile to an accessory, not to each service inside it, so by default both
-readings travel with the purifier and share its tile. Set `tdsAsAccessories` to `true` and each
-reading becomes an accessory of its own instead: Home adds two accessories, the readings leave
-the purifier's tile, and Home treats them as unrelated devices, so they can be put in different
-rooms. Each one counts against the 150 accessory limit per bridge. Setting it back to `false`
-returns both readings to the purifier and removes the two accessories.
-
-A sensor the Home app cannot control does not always get a tile of its own. From the reports we
-have seen, an accessory whose only service is a light sensor appears in the status strip at the
-top of its room rather than in the tile grid, and no plugin can change that. With `tdsAs` set to
-`co2` or `airquality` the reading lands in the Climate summary instead. Worth trying, but it is
-not a promise of a tile.
+With `light`, the two readings are listed in the Home app's Light summary for the room, next to
+any other light levels, so they can be read without opening the accessory.
 
 ## Local only
 
@@ -75,7 +63,6 @@ npm install -g homebridge-wisewell
 | `pollInterval` | `3` | seconds between status requests |
 | `showTds` | `true` | set `false` to hide the two TDS services |
 | `tdsAs` | `light` | `light`, `co2` or `airquality`, see above |
-| `tdsAsAccessories` | `false` | one accessory per TDS reading instead of services on the purifier, see below |
 | `setpointAs` | `thermostat` | `thermostat` for the dial, `presets` for switches at 70, 85 and 95 |
 | `enableControl` | `false` | adds the hot water thermostat and the cup size switches |
 | `passcode` | none | only needed if the unit stops handing out its passcode over the LAN |

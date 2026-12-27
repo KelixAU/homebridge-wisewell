@@ -55,12 +55,6 @@
         ],
         "description": "HomeKit has no TDS characteristic. Light sensor keeps the number exact and visible on the tile, but the Home app labels it as light. CO2 carries ppm in the same unit, so Siri can read it out and it shows in the details, but the tile is labelled CO2. Air quality puts a rating (excellent to poor) in the room summary, with no number anywhere."
       },
-      "tdsAsAccessories": {
-        "title": "Publish each TDS reading as its own accessory",
-        "type": "boolean",
-        "default": false,
-        "description": "Each reading becomes an accessory of its own, which is the only way the Home app keeps it apart from the purifier. Off, both readings sit on the main accessory. On, Home adds two accessories and the readings leave the purifier's tile; Home places new accessories in the room the bridge is in, and a sensor it cannot control may appear in the room status strip rather than as a tile."
-      },
       "setpointAs": {
         "title": "Hot water control",
         "type": "string",

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.3
+- Removed the `tdsAsAccessories` setting. Splitting the readings into two accessories did not
+  give them tiles of their own, so the setting earned nothing
+- The two accessories it created are removed from Homebridge and from the Home app on the first
+  start after upgrading, and both readings go back to the purifier tile
+- README: the light reading is described as it appears in the Home app, including the Light
+  summary the readings are listed in. The earlier note that light readings stay out of room
+  summaries was wrong
+
 ## 0.6.2
 - New setting, off by default: `tdsAsAccessories` publishes each TDS reading as its own
   accessory instead of a service on the purifier, so the Home app keeps the two apart
