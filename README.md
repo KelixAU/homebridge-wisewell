@@ -12,7 +12,7 @@ One accessory, with these services on it:
 
 | Service | Shows |
 | --- | --- |
-| Hot Water | the 70-95 C hot water setpoint, heat only (thermostat with control on, sensor with it off) |
+| Hot Water | the 70-95 C hot water setpoint, heat only: a thermostat dial, or preset buttons at 70, 85 and 95 |
 | Filter 1 / 2 / 3 | remaining filter life, % |
 | Inlet TDS (ppm) | raw water TDS, carrier depends on the TDS display setting |
 | Outlet TDS (ppm) | treated water TDS, same |
@@ -60,6 +60,8 @@ npm install -g homebridge-wisewell
 | `pollInterval` | `3` | seconds between status requests |
 | `showTds` | `true` | set `false` to hide the two TDS services |
 | `tdsAs` | `light` | `light`, `co2` or `airquality`, see above |
+| `setpointAs` | `thermostat` | `thermostat` for the dial, `presets` for switches at 70, 85 and 95 |
+| `tileName` | `false` | put the TDS readings in the accessory name, see above |
 | `enableControl` | `false` | adds the hot water thermostat and the cup size switches |
 | `passcode` | none | only needed if the unit stops handing out its passcode over the LAN |
 
@@ -72,6 +74,8 @@ npm install -g homebridge-wisewell
       "host": "192.168.4.41",
       "pollInterval": 3,
       "tdsAs": "light",
+      "setpointAs": "thermostat",
+      "tileName": false,
       "enableControl": true
     }
   ]
@@ -98,6 +102,36 @@ npm install -g homebridge-wisewell
   report that product key. Other Wisewell models may use a different map.
 - **A cup change can take a few seconds to land** the first time after a restart, because the
   plugin checks that the unit took the new value and retries with the other encoding if not.
+
+## Showing TDS on the tile
+
+The Home app shows one value per tile, and a sensor tile is the only place a number appears.
+If you would rather see both readings on the accessory tile itself, set `tileName` to true and
+the accessory is renamed to something like `Wisewell In 390 Out 13`, refreshed every 30
+minutes and once at startup.
+
+Three things to know before you turn it on:
+
+- Apple Home caches accessory names once an accessory has been added. The first rename usually
+  lands, later ones may not, and if nothing changes, remove the accessory and add it again.
+- The plugin owns that name, so a name you set in the Home app will be overwritten at the next
+  refresh.
+- Siri uses the accessory name, so voice commands become long. The cup and preset switches
+  keep their own short names.
+
+Off by default.
+
+## A word to Wisewell
+
+As far as we have been able to find, these units do not expose on/off switches for heating
+or cooling, or a temperature setting for cooling, over the network. Dispense and the child
+lock are not exposed either. What is reachable is the hot water setpoint, the cup size and
+the readings listed above.
+
+If you would like those missing controls, the most useful thing you can do is write to
+Wisewell and ask them to expose the relevant APIs, or to ship a firmware update that does.
+Enough requests is usually what moves this kind of thing. Their support address is
+support@wisewell.com.
 
 ## Protocol notes
 

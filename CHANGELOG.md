@@ -1,7 +1,13 @@
 # Changelog
 
+## 0.5.0
+- Hot water presets as a setting: three switches at 70, 85 and 95 instead of the thermostat dial
+- Optional accessory name carrying the TDS readings, for example Wisewell In 390 Out 13, refreshed every 30 minutes
+
 ## 0.4.2
-- The hot water thermostat is heat only: no Off, no Cool, no Auto
+- The hot water thermostat is heat only. If the Home app still draws an Off option on some
+  setups it cannot stick: the plugin puts it back to Heat on the next poll
+- README gains a note asking Wisewell to expose the missing heating, cooling and lock controls
 
 ## 0.4.1
 - TDS display is now a setting: light sensor (default), CO2 sensor, or air quality sensor

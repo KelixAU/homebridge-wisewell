@@ -1,7 +1,7 @@
 {
   "name": "homebridge-wisewell",
   "displayName": "Wisewell",
-  "version": "0.4.2",
+  "version": "0.5.0",
   "description": "Wisewell Model 1 water purifier in HomeKit over the local network. No cloud, no vendor app.",
   "main": "index.js",
   "keywords": [

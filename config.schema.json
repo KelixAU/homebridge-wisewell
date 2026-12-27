@@ -55,6 +55,32 @@
         ],
         "description": "HomeKit has no TDS characteristic. Light sensor keeps the number exact and visible on the tile, but the Home app labels it as light. CO2 carries ppm in the same unit, so Siri can read it out and it shows in the details, but the tile is labelled CO2. Air quality puts a rating (excellent to poor) in the room summary, with no number anywhere."
       },
+      "setpointAs": {
+        "title": "Hot water control",
+        "type": "string",
+        "default": "thermostat",
+        "oneOf": [
+          {
+            "title": "Thermostat dial, 70 to 95 C, heat only",
+            "enum": [
+              "thermostat"
+            ]
+          },
+          {
+            "title": "Preset buttons: 70, 85 and 95",
+            "enum": [
+              "presets"
+            ]
+          }
+        ],
+        "description": "Only used when control is on. The dial is one control with a full range but the Home app adds an Off option to a thermostat. Presets give three switches instead, and no Off."
+      },
+      "tileName": {
+        "title": "Put the TDS readings in the accessory name",
+        "type": "boolean",
+        "default": false,
+        "description": "Renames the accessory to something like Wisewell In 390 Out 13 so the numbers sit on the tile. Apple Home caches accessory names, so this can need the accessory removed and added again, it will overwrite a name you set in the Home app, and Siri will use the long name."
+      },
       "enableControl": {
         "title": "Enable control",
         "type": "boolean",

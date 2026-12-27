@@ -256,6 +256,8 @@ class WisewellPlatform {
     this.main = null;
     this.cupShift = 2;
     this.cupWanted = null;
+    this.tileName = null;
+    this.tileNameAt = 0;
     api.on('didFinishLaunching', () => this.boot());
   }
 
@@ -347,7 +349,20 @@ class WisewellPlatform {
       .setCharacteristic(C.SerialNumber, this.did || this.config.host || 'local');
 
     // primary service first, so Home shows it on the tile
-    if (control) {
+    const presets = control && this.config.setpointAs === 'presets';
+    if (presets) {
+      const old = acc.getServiceById(S.Thermostat, 'setpoint');
+      if (old) acc.removeService(old);
+      this.svc(acc, S.TemperatureSensor, 'Hot Water Setpoint', 'setpoint');
+      [70, 85, 95].forEach((celsius) => {
+        const sw = this.svc(acc, S.Switch, 'Hot ' + celsius, 'preset' + celsius);
+        sw.getCharacteristic(C.On).onSet((v) => this.onPreset(celsius, v, sw));
+      });
+    } else if (control) {
+      [70, 85, 95].forEach((celsius) => {
+        const old = acc.getServiceById(S.Switch, 'preset' + celsius);
+        if (old) acc.removeService(old);
+      });
       const th = this.svc(acc, S.Thermostat, 'Hot Water', 'setpoint');
       // heat only: no Off, no Cool, no Auto
       th.getCharacteristic(C.TargetHeatingCoolingState)
@@ -412,6 +427,18 @@ class WisewellPlatform {
     this.prune(uuid);
   }
 
+  // preset buttons: on writes that temperature, off only re-asserts
+  onPreset(celsius, on, service) {
+    const C = this.hap.Characteristic;
+    if (!on) {
+      if (this.device && this.device.state && this.device.state.setpoint === celsius) {
+        service.updateCharacteristic(C.On, true);
+      }
+      return;
+    }
+    if (this.device) this.device.setSetpoint(celsius);
+  }
+
   // three switches acting as one radio: on sets, off only re-asserts
   onCup(index, on, service) {
     const C = this.hap.Characteristic;
@@ -463,6 +490,15 @@ class WisewellPlatform {
       push('tds-out', s.outletTds);
     }
 
+    if (this.config.enableControl && this.config.setpointAs === 'presets') {
+      [70, 85, 95].forEach((celsius) => {
+        const sw = acc.getServiceById(S.Switch, 'preset' + celsius);
+        if (sw) sw.updateCharacteristic(C.On, s.setpoint === celsius);
+      });
+      const t = acc.getServiceById(S.TemperatureSensor, 'setpoint');
+      if (t) t.updateCharacteristic(C.CurrentTemperature, s.setpoint);
+    }
+
     if (this.config.enableControl) {
       [0, 1, 2].forEach((i) => {
         const c = acc.getServiceById(S.Switch, 'cup' + i);
@@ -491,9 +527,26 @@ class WisewellPlatform {
         th.updateCharacteristic(C.TargetHeatingCoolingState, 1);
         th.updateCharacteristic(C.CurrentHeatingCoolingState, 1);
       }
-    } else {
+    } else if (!(this.config.enableControl && this.config.setpointAs === 'presets')) {
       const t = acc.getServiceById(S.TemperatureSensor, 'setpoint');
       if (t) t.updateCharacteristic(C.CurrentTemperature, s.setpoint);
+    }
+
+    // optional: put the readings in the accessory name, so they sit on the tile
+    if (this.config.tileName) {
+      const name = 'Wisewell In ' + s.inletTds + ' Out ' + s.outletTds;
+      // refreshed every 30 minutes, and once at startup
+      if (name !== this.tileName && Date.now() - this.tileNameAt > 30 * 60 * 1000) {
+        this.tileName = name;
+        this.tileNameAt = Date.now();
+        const info = acc.getService(S.AccessoryInformation);
+        if (info) {
+          info.updateCharacteristic(C.Name, name);
+          if (C.ConfiguredName) {
+            try { info.updateCharacteristic(C.ConfiguredName, name); } catch (e) { /* older HAP */ }
+          }
+        }
+      }
     }
   }
 }
