@@ -343,6 +343,11 @@ class WisewellPlatform {
       acc = new this.api.platformAccessory(this.config.name || 'Wisewell', uuid);
       this.cached.set(uuid, acc);
     }
+    if (this.config.tileName) {
+      this.log.info('tile name: on, refreshing every ' +
+        Math.max(2, Number(this.config.tileNameMinutes) || 30) + ' minutes');
+    }
+
     acc.getService(S.AccessoryInformation)
       .setCharacteristic(C.Manufacturer, 'Wisewell')
       .setCharacteristic(C.Model, 'Model 1')
@@ -535,16 +540,21 @@ class WisewellPlatform {
     // optional: put the readings in the accessory name, so they sit on the tile
     if (this.config.tileName) {
       const name = 'TDS ' + s.inletTds + '-' + s.outletTds;
-      // refreshed on a timer (30 minutes by default) and once at startup
+      // one attempt per interval, 30 minutes by default, and once at startup
       const every = Math.max(2, Number(this.config.tileNameMinutes) || 30) * 60 * 1000;
-      if (name !== this.tileName && Date.now() - this.tileNameAt > every) {
-        this.tileName = name;
+      if (Date.now() - this.tileNameAt >= every) {
         this.tileNameAt = Date.now();
-        const info = acc.getService(S.AccessoryInformation);
-        if (info) {
-          info.updateCharacteristic(C.Name, name);
-          if (C.ConfiguredName) {
-            try { info.updateCharacteristic(C.ConfiguredName, name); } catch (e) { /* older HAP */ }
+        if (name === this.tileName) {
+          this.log.info('tile name: refresh due, readings unchanged (' + name + ')');
+        } else {
+          this.log.info('tile name: ' + (this.tileName || '(unset)') + ' -> ' + name);
+          this.tileName = name;
+          const info = acc.getService(S.AccessoryInformation);
+          if (info) {
+            info.updateCharacteristic(C.Name, name);
+            if (C.ConfiguredName) {
+              try { info.updateCharacteristic(C.ConfiguredName, name); } catch (e) { /* older HAP */ }
+            }
           }
         }
       }

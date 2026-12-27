@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.2
+- Logs every tile name change, the effective refresh interval at startup, and each refresh
+  where the reading had not moved, so a still tile can be told apart from a broken one
+- README notes that the Home app may need closing and reopening before a refreshed name shows
+
 ## 0.5.1
 - Tile name shortened to the form TDS 493-13 (inlet then outlet) so it fits a small tile
 - The name refresh interval is a setting, 30 minutes by default, 2 minutes at the lowest

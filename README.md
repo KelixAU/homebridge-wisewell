@@ -110,8 +110,9 @@ The Home app shows one value per tile, and a sensor tile is the only place a num
 If you would rather see both readings on the accessory tile itself, set `tileName` to true and
 the accessory is renamed to something like `TDS 493-13` (inlet, then outlet), refreshed every
 30 minutes and once at startup, with `tileNameMinutes` to change the interval (2 minutes is
-the lowest, useful for testing whether Home picks up a rename). Keep the tile at the large
-size: the small tile truncates it.
+the lowest). Keep the tile at the large size: the small tile truncates it. Apple Home does
+not always redraw a refreshed name straight away, so if the numbers look stale, close and
+reopen the Home app.
 
 Three things to know before you turn it on:
 
@@ -161,6 +162,8 @@ Useful if you are filing an issue or reading a packet capture.
   point isolation block the discovery broadcast.
 - `device returned no passcode`: put the purifier into pairing mode, restart Homebridge, and
   the plugin will fetch a fresh passcode.
+- A refreshed accessory name not showing: close and reopen the Home app. Home caches tile
+  names until it redraws.
 - Turn on Homebridge debug logging to see the session and each status frame.
 
 ## License
