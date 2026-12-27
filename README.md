@@ -82,14 +82,21 @@ npm install -g homebridge-wisewell
 
 ## Limitations, stated plainly
 
+These are the gaps found after mapping the unit's own interface. Each one is what has not been
+found so far on a Model 1, not a claim that it could never be done.
+
+- **No master power switch.** Nothing in the unit's point map or in the state it reports has
+  been found to turn the purifier on or off. The one writable on/off flag in the map was tried
+  as a dispense trigger and does nothing, so it is not a power switch either.
+- **No hot or cold on/off.** The heater and the cooler have no points of their own, and the
+  vendor app has no such controls. The only heating the unit takes over the network is the hot
+  water setpoint.
 - **No dispense and no child lock.** Those two live between the front panel and the
   controller inside the unit and are not carried over the LAN protocol at all, so no
   software can drive them. The vendor app cannot either.
 - **No fault reporting.** The unit does report an error code, but HomeKit has nowhere
   sensible to show a number like that, and a tile for it proved more noise than signal. The
   Wisewell app is the place to look for errors.
-- **Heater and cooler cannot be switched.** The purifier's data model has no heater or
-  cooler points, and the vendor app has no such controls. There is nothing to expose.
 - **The thermostat has no Off.** The setpoint is a heat-only dial: the unit cannot be
   switched off over the network, so an Off option would be a control that does nothing. If
   the Home app still shows one on an older accessory, it snaps back to Heat on the next poll.
@@ -101,17 +108,26 @@ npm install -g homebridge-wisewell
 - **A cup change can take a few seconds to land** the first time after a restart, because the
   plugin checks that the unit took the new value and retries with the other encoding if not.
 
+### What is discoverable, and why that is the limit
+
+The unit describes its own interface as a data point map: named fields, each marked writable or
+read-only. Status arrives as one action byte plus a 22-byte data area, decoded in full in the
+protocol notes below, and a control frame writes one point from that map at a time. So a
+control the map does not name cannot be addressed, and a value the unit never reports cannot be
+read. The list above is the edge of that interface as far as it has been mapped.
+
 ## A word to Wisewell
 
-As far as we have been able to find, these units do not expose on/off switches for heating
-or cooling, or a temperature setting for cooling, over the network. Dispense and the child
-lock are not exposed either. What is reachable is the hot water setpoint, the cup size and
-the readings listed above.
+Reachable over the network today: the hot water setpoint, the cup size, and the readings listed
+at the top of this page.
 
-If you would like those missing controls, the most useful thing you can do is write to
-Wisewell and ask them to expose the relevant APIs, or to ship a firmware update that does.
-Enough requests is usually what moves this kind of thing. Their support address is
-support@wisewell.com.
+Not reachable, as far as we have been able to find: a master power switch, hot water on and
+off, cold water on and off, dispense, and the child lock.
+
+If you own one of these units and would like those controls in HomeKit, the useful move is to
+ask Wisewell for them: a published API for those points, or a firmware update that adds them.
+Nothing outside the unit can supply what its interface does not offer. Their support address is
+support@wisewell.com, and enough requests is usually what moves this kind of thing.
 
 ## Protocol notes
 

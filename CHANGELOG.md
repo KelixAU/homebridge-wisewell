@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.1
+- README only: what the unit's interface does and does not expose, and a note asking Wisewell
+  for a master power switch, hot and cold on/off, dispense and the child lock through an API or
+  a firmware update
+
 ## 0.6.0
 - Removed the accessory-name TDS display and its two settings. The accessory is called
   `Wisewell` again, or whatever `name` is set to
