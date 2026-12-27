@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1
+- Tile name shortened to the form TDS 493-13 (inlet then outlet) so it fits a small tile
+- The name refresh interval is a setting, 30 minutes by default, 2 minutes at the lowest
+
 ## 0.5.0
 - Hot water presets as a setting: three switches at 70, 85 and 95 instead of the thermostat dial
 - Optional accessory name carrying the TDS readings, for example Wisewell In 390 Out 13, refreshed every 30 minutes

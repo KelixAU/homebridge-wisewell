@@ -62,6 +62,7 @@ npm install -g homebridge-wisewell
 | `tdsAs` | `light` | `light`, `co2` or `airquality`, see above |
 | `setpointAs` | `thermostat` | `thermostat` for the dial, `presets` for switches at 70, 85 and 95 |
 | `tileName` | `false` | put the TDS readings in the accessory name, see above |
+| `tileNameMinutes` | `30` | how often that name is refreshed, 2 at the lowest |
 | `enableControl` | `false` | adds the hot water thermostat and the cup size switches |
 | `passcode` | none | only needed if the unit stops handing out its passcode over the LAN |
 
@@ -107,8 +108,10 @@ npm install -g homebridge-wisewell
 
 The Home app shows one value per tile, and a sensor tile is the only place a number appears.
 If you would rather see both readings on the accessory tile itself, set `tileName` to true and
-the accessory is renamed to something like `Wisewell In 390 Out 13`, refreshed every 30
-minutes and once at startup.
+the accessory is renamed to something like `TDS 493-13` (inlet, then outlet), refreshed every
+30 minutes and once at startup, with `tileNameMinutes` to change the interval (2 minutes is
+the lowest, useful for testing whether Home picks up a rename). Keep the tile at the large
+size: the small tile truncates it.
 
 Three things to know before you turn it on:
 

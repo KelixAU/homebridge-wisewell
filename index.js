@@ -534,9 +534,10 @@ class WisewellPlatform {
 
     // optional: put the readings in the accessory name, so they sit on the tile
     if (this.config.tileName) {
-      const name = 'Wisewell In ' + s.inletTds + ' Out ' + s.outletTds;
-      // refreshed every 30 minutes, and once at startup
-      if (name !== this.tileName && Date.now() - this.tileNameAt > 30 * 60 * 1000) {
+      const name = 'TDS ' + s.inletTds + '-' + s.outletTds;
+      // refreshed on a timer (30 minutes by default) and once at startup
+      const every = Math.max(2, Number(this.config.tileNameMinutes) || 30) * 60 * 1000;
+      if (name !== this.tileName && Date.now() - this.tileNameAt > every) {
         this.tileName = name;
         this.tileNameAt = Date.now();
         const info = acc.getService(S.AccessoryInformation);
