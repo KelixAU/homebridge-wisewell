@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.2
+- The hot water thermostat is heat only: no Off, no Cool, no Auto
+
 ## 0.4.1
 - TDS display is now a setting: light sensor (default), CO2 sensor, or air quality sensor
 - Removed the fault contact sensor; the vendor app shows errors

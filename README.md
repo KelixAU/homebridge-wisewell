@@ -12,7 +12,7 @@ One accessory, with these services on it:
 
 | Service | Shows |
 | --- | --- |
-| Hot Water | the 70-95 C hot water setpoint (thermostat with control on, sensor with it off) |
+| Hot Water | the 70-95 C hot water setpoint, heat only (thermostat with control on, sensor with it off) |
 | Filter 1 / 2 / 3 | remaining filter life, % |
 | Inlet TDS (ppm) | raw water TDS, carrier depends on the TDS display setting |
 | Outlet TDS (ppm) | treated water TDS, same |
@@ -88,6 +88,9 @@ npm install -g homebridge-wisewell
   Wisewell app is the place to look for errors.
 - **Heater and cooler cannot be switched.** The purifier's data model has no heater or
   cooler points, and the vendor app has no such controls. There is nothing to expose.
+- **The thermostat has no Off.** The setpoint is a heat-only dial: the unit cannot be
+  switched off over the network, so an Off option would be a control that does nothing. If
+  the Home app still shows one on an older accessory, it snaps back to Heat on the next poll.
 - **UV lamp life is not exposed.** The field reads 0 on a unit that has a UV lamp fitted, so
   its meaning is unresolved and the plugin leaves it out rather than show a wrong number.
 - **The data point map is specific to the Model 1**, product key

@@ -349,13 +349,17 @@ class WisewellPlatform {
     // primary service first, so Home shows it on the tile
     if (control) {
       const th = this.svc(acc, S.Thermostat, 'Hot Water', 'setpoint');
+      // heat only: no Off, no Cool, no Auto
       th.getCharacteristic(C.TargetHeatingCoolingState)
-        .setProps({ validValues: [0, 1] })
-        .onSet(() => { /* heat only */ });
+        .setProps({ validValues: [1], minValue: 1, maxValue: 1 })
+        .onSet((v) => { if (v !== 1) th.updateCharacteristic(C.TargetHeatingCoolingState, 1); });
+      th.getCharacteristic(C.CurrentHeatingCoolingState)
+        .setProps({ validValues: [1] });
       th.getCharacteristic(C.TargetTemperature)
         .setProps({ minValue: 70, maxValue: 95, minStep: 1 })
         .onSet((v) => this.device && this.device.setSetpoint(v));
       th.updateCharacteristic(C.TargetHeatingCoolingState, 1);
+      th.updateCharacteristic(C.CurrentHeatingCoolingState, 1);
       const old = acc.getServiceById(S.TemperatureSensor, 'setpoint');
       if (old) acc.removeService(old);
     } else {
@@ -484,6 +488,8 @@ class WisewellPlatform {
       if (th) {
         th.updateCharacteristic(C.CurrentTemperature, s.setpoint);
         th.updateCharacteristic(C.TargetTemperature, s.setpoint);
+        th.updateCharacteristic(C.TargetHeatingCoolingState, 1);
+        th.updateCharacteristic(C.CurrentHeatingCoolingState, 1);
       }
     } else {
       const t = acc.getServiceById(S.TemperatureSensor, 'setpoint');
