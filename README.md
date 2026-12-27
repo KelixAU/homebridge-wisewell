@@ -14,8 +14,8 @@ One accessory, with these services on it:
 | --- | --- |
 | Hot Water | the 70-95 C hot water setpoint, heat only: a thermostat dial, or preset buttons at 70, 85 and 95 |
 | Filter 1 / 2 / 3 | remaining filter life, % |
-| Inlet TDS (ppm) | raw water TDS, carrier depends on the TDS display setting |
-| Outlet TDS (ppm) | treated water TDS, same |
+| Inlet TDS ppm | raw water TDS, carrier depends on the TDS display setting |
+| Outlet TDS ppm | treated water TDS, same |
 | Cup Small / Medium / Large | cup size switches with radio behaviour, control mode only |
 
 ## TDS display
@@ -61,8 +61,6 @@ npm install -g homebridge-wisewell
 | `showTds` | `true` | set `false` to hide the two TDS services |
 | `tdsAs` | `light` | `light`, `co2` or `airquality`, see above |
 | `setpointAs` | `thermostat` | `thermostat` for the dial, `presets` for switches at 70, 85 and 95 |
-| `tileName` | `false` | put the TDS readings in the accessory name, see above |
-| `tileNameMinutes` | `30` | how often that name is refreshed, 2 at the lowest |
 | `enableControl` | `false` | adds the hot water thermostat and the cup size switches |
 | `passcode` | none | only needed if the unit stops handing out its passcode over the LAN |
 
@@ -76,7 +74,6 @@ npm install -g homebridge-wisewell
       "pollInterval": 3,
       "tdsAs": "light",
       "setpointAs": "thermostat",
-      "tileName": false,
       "enableControl": true
     }
   ]
@@ -103,27 +100,6 @@ npm install -g homebridge-wisewell
   report that product key. Other Wisewell models may use a different map.
 - **A cup change can take a few seconds to land** the first time after a restart, because the
   plugin checks that the unit took the new value and retries with the other encoding if not.
-
-## Showing TDS on the tile
-
-The Home app shows one value per tile, and a sensor tile is the only place a number appears.
-If you would rather see both readings on the accessory tile itself, set `tileName` to true and
-the accessory is renamed to something like `TDS 493-13` (inlet, then outlet), refreshed every
-30 minutes and once at startup, with `tileNameMinutes` to change the interval (2 minutes is
-the lowest). Keep the tile at the large size: the small tile truncates it. Apple Home does
-not always redraw a refreshed name straight away, so if the numbers look stale, close and
-reopen the Home app.
-
-Three things to know before you turn it on:
-
-- Apple Home caches accessory names once an accessory has been added. The first rename usually
-  lands, later ones may not, and if nothing changes, remove the accessory and add it again.
-- The plugin owns that name, so a name you set in the Home app will be overwritten at the next
-  refresh.
-- Siri uses the accessory name, so voice commands become long. The cup and preset switches
-  keep their own short names.
-
-Off by default.
 
 ## A word to Wisewell
 
@@ -162,8 +138,6 @@ Useful if you are filing an issue or reading a packet capture.
   point isolation block the discovery broadcast.
 - `device returned no passcode`: put the purifier into pairing mode, restart Homebridge, and
   the plugin will fetch a fresh passcode.
-- A refreshed accessory name not showing: close and reopen the Home app. Home caches tile
-  names until it redraws.
 - Turn on Homebridge debug logging to see the session and each status frame.
 
 ## License

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.0
+- Removed the accessory-name TDS display and its two settings. The accessory is called
+  `Wisewell` again, or whatever `name` is set to
+- If an earlier version renamed the accessory to something like `TDS 493-13`, the plugin puts
+  the plain name back on the next start. Apple Home does not always take a name change on an
+  accessory it already knows: if the old name stays, rename the tile in the Home app
+- TDS services keep the 0.5.3 names, `Inlet TDS ppm` and `Outlet TDS ppm`
+
+## 0.5.3
+- TDS services renamed to Inlet TDS ppm and Outlet TDS ppm, because HomeKit rejects names ending in a bracket
+- One "purifier online" line per run; reconnects are logged at debug level
+
 ## 0.5.2
 - Logs every tile name change, the effective refresh interval at startup, and each refresh
   where the reading had not moved, so a still tile can be told apart from a broken one

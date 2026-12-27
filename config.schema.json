@@ -75,20 +75,6 @@
         ],
         "description": "Only used when control is on. The dial is one control with a full range but the Home app adds an Off option to a thermostat. Presets give three switches instead, and no Off."
       },
-      "tileName": {
-        "title": "Put the TDS readings in the accessory name",
-        "type": "boolean",
-        "default": false,
-        "description": "Renames the accessory to something like TDS 493-13 (inlet then outlet) so the numbers sit on the tile, refreshed every 30 minutes. Apple Home caches accessory names, so a later change can need the accessory removed and added again, it will overwrite a name you set in the Home app, and Siri will use the short name."
-      },
-      "tileNameMinutes": {
-        "title": "Tile name refresh (minutes)",
-        "type": "integer",
-        "default": 30,
-        "minimum": 2,
-        "maximum": 1440,
-        "description": "How often the TDS readings in the accessory name are refreshed. Set 2 to test whether the Home app picks up a rename without a restart, then put it back to 30."
-      },
       "enableControl": {
         "title": "Enable control",
         "type": "boolean",

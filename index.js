@@ -123,6 +123,7 @@ class Device {
     this.passcode = opts.passcode || null;
     this.seq = 1;
     this.state = null;
+    this.online = false;
     this.lastStatus = 0;
     this.stopped = false;
     this.timers = [];
@@ -146,6 +147,10 @@ class Device {
 
   connect() {
     if (this.stopped) return;
+    if (this.sock && !this.sock.destroyed) {
+      this.log.debug('closing the previous connection before reconnecting');
+      this.sock.destroy();
+    }
     this.log.debug('connecting to ' + this.host + ':' + TCP_PORT);
     this.buf = Buffer.alloc(0);
     this.sock = net.createConnection({ host: this.host, port: TCP_PORT });
@@ -202,7 +207,12 @@ class Device {
         return;
       }
       this.log.debug('logged in');
-      this.onOnline();
+      if (this.online) {
+        this.log.debug('logged in again after a reconnect');
+      } else {
+        this.online = true;
+        this.onOnline();
+      }
       this.send(frame(0x0090, Buffer.from([0x02])));
       this.timers.push(setInterval(() => {
         if (this.lastStatus && Date.now() - this.lastStatus > 30000) {
@@ -256,8 +266,6 @@ class WisewellPlatform {
     this.main = null;
     this.cupShift = 2;
     this.cupWanted = null;
-    this.tileName = null;
-    this.tileNameAt = 0;
     api.on('didFinishLaunching', () => this.boot());
   }
 
@@ -315,6 +323,30 @@ class WisewellPlatform {
     this.device.start();
   }
 
+  // earlier versions could rename the accessory to TDS <in>-<out>; put the plain name back
+  restoreName(acc, wanted) {
+    const C = this.hap.Characteristic;
+    const info = acc.getService(this.hap.Service.AccessoryInformation);
+    if (!info) return;
+    const read = (type) => {
+      if (!type) return '';
+      try {
+        const ch = info.getCharacteristic(type);
+        return ch && typeof ch.value === 'string' ? ch.value : '';
+      } catch (e) {
+        return '';
+      }
+    };
+    const shown = read(C.ConfiguredName) || read(C.Name);
+    if (!/^TDS \d+-\d+$/.test(shown)) return;
+    this.log.info('accessory name: ' + shown + ' -> ' + wanted);
+    try { info.updateCharacteristic(C.Name, wanted); } catch (e) { /* older HAP */ }
+    if (C.ConfiguredName) {
+      try { info.updateCharacteristic(C.ConfiguredName, wanted); } catch (e) { /* older HAP */ }
+    }
+    if (acc.displayName !== wanted) acc.displayName = wanted;
+  }
+
   // every control lives on one accessory, as separate services
   svc(acc, type, name, subtype) {
     const C = this.hap.Characteristic;
@@ -337,15 +369,14 @@ class WisewellPlatform {
     const C = this.hap.Characteristic;
     const control = !!this.config.enableControl;
     const uuid = this.uuid('main');
+    const wanted = this.config.name || 'Wisewell';
     let acc = this.cached.get(uuid);
     const fresh = !acc;
     if (!acc) {
-      acc = new this.api.platformAccessory(this.config.name || 'Wisewell', uuid);
+      acc = new this.api.platformAccessory(wanted, uuid);
       this.cached.set(uuid, acc);
-    }
-    if (this.config.tileName) {
-      this.log.info('tile name: on, refreshing every ' +
-        Math.max(2, Number(this.config.tileNameMinutes) || 30) + ' minutes');
+    } else {
+      this.restoreName(acc, wanted);
     }
 
     acc.getService(S.AccessoryInformation)
@@ -402,7 +433,7 @@ class WisewellPlatform {
         }
       });
       if (this.config.showTds === false) return;
-      const svc = this.svc(acc, carriers[tdsAs], which + ' TDS (ppm)', sub);
+      const svc = this.svc(acc, carriers[tdsAs], which + ' TDS ppm', sub);
       if (tdsAs === 'co2') svc.updateCharacteristic(C.CarbonDioxideDetected, 0);
       if (tdsAs === 'airquality') svc.updateCharacteristic(C.AirQuality, 0);
     });
@@ -537,28 +568,6 @@ class WisewellPlatform {
       if (t) t.updateCharacteristic(C.CurrentTemperature, s.setpoint);
     }
 
-    // optional: put the readings in the accessory name, so they sit on the tile
-    if (this.config.tileName) {
-      const name = 'TDS ' + s.inletTds + '-' + s.outletTds;
-      // one attempt per interval, 30 minutes by default, and once at startup
-      const every = Math.max(2, Number(this.config.tileNameMinutes) || 30) * 60 * 1000;
-      if (Date.now() - this.tileNameAt >= every) {
-        this.tileNameAt = Date.now();
-        if (name === this.tileName) {
-          this.log.info('tile name: refresh due, readings unchanged (' + name + ')');
-        } else {
-          this.log.info('tile name: ' + (this.tileName || '(unset)') + ' -> ' + name);
-          this.tileName = name;
-          const info = acc.getService(S.AccessoryInformation);
-          if (info) {
-            info.updateCharacteristic(C.Name, name);
-            if (C.ConfiguredName) {
-              try { info.updateCharacteristic(C.ConfiguredName, name); } catch (e) { /* older HAP */ }
-            }
-          }
-        }
-      }
-    }
   }
 }
 
