@@ -1,0 +1,45 @@
+{
+  "pluginAlias": "Wisewell",
+  "pluginType": "platform",
+  "singular": true,
+  "headerDisplay": "Reads the Wisewell Model 1 over your local network. No cloud, no vendor app.",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "title": "Name",
+        "type": "string",
+        "default": "Wisewell",
+        "required": true
+      },
+      "host": {
+        "title": "Purifier IP address",
+        "type": "string",
+        "description": "Leave blank to find it automatically. Set it if discovery fails or the address changes."
+      },
+      "pollInterval": {
+        "title": "Poll interval (seconds)",
+        "type": "integer",
+        "default": 3,
+        "minimum": 2,
+        "maximum": 60
+      },
+      "showTds": {
+        "title": "Show inlet and outlet TDS",
+        "type": "boolean",
+        "default": true
+      },
+      "enableControl": {
+        "title": "Enable control",
+        "type": "boolean",
+        "default": false,
+        "description": "Adds the hot water thermostat and the cup size switches. With this off the plugin only reads: filter life, TDS, fault code and the setpoint."
+      },
+      "passcode": {
+        "title": "Device passcode (optional)",
+        "type": "string",
+        "description": "Only needed if the purifier stops handing out its passcode. Ten characters."
+      }
+    }
+  }
+}
