@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.4
+- Prepared for Homebridge's automated plugin checks: added the `supports-hap` keyword, and the settings
+  screen now lists `required` as a list instead of a flag on the name field
+- No behaviour changes
+- package.json now has a `files` list, so the published package holds only the plugin, its settings
+  screen, README, CHANGELOG and licence
+
 ## 0.6.3
 - Removed the `tdsAsAccessories` setting. Splitting the readings into two accessories did not
   give them tiles of their own, so the setting earned nothing

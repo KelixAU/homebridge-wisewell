@@ -1,11 +1,12 @@
 {
   "name": "homebridge-wisewell",
   "displayName": "Wisewell",
-  "version": "0.6.3",
+  "version": "0.6.4",
   "description": "Wisewell Model 1 water purifier in HomeKit over the local network. No cloud, no vendor app.",
   "main": "index.js",
   "keywords": [
     "homebridge-plugin",
+    "supports-hap",
     "homebridge",
     "wisewell",
     "water-purifier",
@@ -26,5 +27,12 @@
   "bugs": {
     "url": "https://github.com/KelixAU/homebridge-wisewell/issues"
   },
-  "homepage": "https://github.com/KelixAU/homebridge-wisewell#readme"
+  "homepage": "https://github.com/KelixAU/homebridge-wisewell#readme",
+  "files": [
+    "index.js",
+    "config.schema.json",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ]
 }
