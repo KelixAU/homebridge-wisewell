@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.6
+- README: a "Certified by Homebridge" badge. Homebridge certified the plugin on 29 December 2026,
+  and the badge always shows the result of the newest version
+- README: the example host is 192.168.1.50, matching the current network
+- This release also carries what 0.6.5 was going to: the author and the copyright line name KelixAU
+  instead of a personal name. 0.6.5 itself was prepared but never published
+- No behaviour changes
+
 ## 0.6.4
 - Prepared for Homebridge's automated plugin checks: added the `supports-hap` keyword, and the settings
   screen now lists `required` as a list instead of a flag on the name field

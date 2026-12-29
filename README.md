@@ -1,5 +1,7 @@
 # homebridge-wisewell
 
+[![certified-by-homebridge](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/homebridge/plugins/latest/assets/badges/homebridge-wisewell.json&style=flat&logo=homebridge&logoColor=white&label=)](https://github.com/homebridge/plugins/wiki/Certified-by-Homebridge)
+
 Homebridge plugin for the **Wisewell Model 1** water purifier. It talks to the purifier
 directly over your local network using the unit's own Gizwits GAgent protocol: no cloud
 account, no vendor app, no internet connection.
@@ -73,7 +75,7 @@ npm install -g homebridge-wisewell
     {
       "platform": "Wisewell",
       "name": "Wisewell",
-      "host": "192.168.4.41",
+      "host": "192.168.1.50",
       "pollInterval": 3,
       "tdsAs": "light",
       "setpointAs": "thermostat",
