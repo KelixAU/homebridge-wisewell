@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.7
+- Publishing now happens from a GitHub release, the same way as the other two plugins, instead of a
+  manual `npm publish` from a laptop. No behaviour changes
+- `.github/workflows/publish.yml` publishes with OIDC trusted publishing, so there is no npm token
+  anywhere and an expired login cannot stop a release
+- `RELEASING.md`: the steps for this repository, including the one-time trusted publisher setup
+
 ## 0.6.6
 - README: a "Certified by Homebridge" badge. Homebridge certified the plugin on 29 December 2026,
   and the badge always shows the result of the newest version

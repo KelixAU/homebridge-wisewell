@@ -1,0 +1,63 @@
+name: Publish to npm
+
+# Publishes the package to npm when a GitHub release is published.
+# Authentication is OIDC trusted publishing: there is no npm token anywhere.
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+  id-token: write # required for trusted publishing
+
+concurrency:
+  group: npm-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the released tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name }}
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+          # No registry-url on purpose: setup-node writes an empty _authToken
+          # line into .npmrc for it, which gets in the way of OIDC.
+
+      - name: Update npm for trusted publishing
+        run: npm install -g npm@latest && npm --version
+
+      - name: Check the tag matches package.json
+        run: |
+          tag="${{ github.event.release.tag_name }}"
+          version="$(node -p "require('./package.json').version")"
+          if [ "v$version" != "$tag" ]; then
+            echo "::error::Tag $tag does not match package.json version $version"
+            exit 1
+          fi
+          echo "Publishing $tag"
+
+      - name: Syntax check
+        run: node --check index.js
+
+      - name: Skip if this version is already on npm
+        id: check
+        run: |
+          name="$(node -p "require('./package.json').name")"
+          version="$(node -p "require('./package.json').version")"
+          if npm view "$name@$version" version >/dev/null 2>&1; then
+            echo "$name@$version is already published, nothing to do."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish
+        if: steps.check.outputs.skip != 'true'
+        run: npm publish
