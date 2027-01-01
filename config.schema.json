@@ -20,11 +20,33 @@
         "description": "Leave blank to find it automatically. Set it if discovery fails or the address changes."
       },
       "pollInterval": {
-        "title": "Poll interval (seconds)",
+        "title": "Check interval when idle (seconds)",
         "type": "integer",
-        "default": 3,
-        "minimum": 2,
-        "maximum": 60
+        "default": 120,
+        "minimum": 30,
+        "maximum": 3600,
+        "description": "How often the plugin reads the purifier when nothing is asking. Each read is a short connection that is closed straight afterwards, so the unit keeps its link to the Wisewell app. Raise it to 900 if the app shows the unit offline."
+      },
+      "activeInterval": {
+        "title": "Check interval while the Home app is open (seconds)",
+        "type": "integer",
+        "default": 15,
+        "minimum": 5,
+        "maximum": 120,
+        "description": "When the Home app asks for a reading, or you change a setting, the plugin reads the purifier this often for a short while, then goes back to the idle interval."
+      },
+      "activeSeconds": {
+        "title": "How long the faster checks last (seconds)",
+        "type": "integer",
+        "default": 120,
+        "minimum": 0,
+        "maximum": 600
+      },
+      "keepConnected": {
+        "title": "Hold the connection open",
+        "type": "boolean",
+        "default": false,
+        "description": "Off is recommended. On keeps one local connection open all the time, which can leave the purifier off its own cloud service, so the Wisewell app shows it offline."
       },
       "showTds": {
         "title": "Show inlet and outlet TDS",

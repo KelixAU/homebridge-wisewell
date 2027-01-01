@@ -4,6 +4,7 @@
 // Read-only by default; control is behind config.enableControl.
 
 const dgram = require('dgram');
+const fs = require('fs');
 const net = require('net');
 
 const PLUGIN_NAME = 'homebridge-wisewell';
@@ -110,73 +111,164 @@ function band(ppm) {
 }
 
 // ---------- device session ----------
+// One short session per read: connect, log in, ask for status, close again.
+// Holding the session open all the time is what keeps the purifier off its
+// own cloud service, so by default the socket is closed between reads.
 
 class Device {
   constructor(log, host, opts) {
     this.log = log;
     this.host = host;
-    this.pollMs = (opts.pollInterval || 3) * 1000;
+    this.port = opts.port || TCP_PORT;
+    this.idleMs = Math.max(5, opts.pollInterval || 120) * 1000;
+    this.activeMs = Math.max(5, opts.activeInterval || 15) * 1000;
+    const activeSeconds = opts.activeSeconds === undefined ? 120 : opts.activeSeconds;
+    this.activeForMs = Math.max(0, activeSeconds) * 1000;
+    this.keepConnected = !!opts.keepConnected;
     this.onStatus = opts.onStatus || (() => {});
     this.onOnline = opts.onOnline || (() => {});
-    this.sock = null;
-    this.buf = Buffer.alloc(0);
     this.passcode = opts.passcode || null;
+    this.onPasscode = opts.onPasscode || (() => {});
+    this.freshPasscode = false;
     this.seq = 1;
     this.state = null;
     this.online = false;
-    this.lastStatus = 0;
     this.stopped = false;
-    this.timers = [];
+    this.sock = null;
+    this.buf = Buffer.alloc(0);
+    this.queue = [];
+    this.pollTimer = null;
+    this.guardTimer = null;
+    this.hbTimer = null;
+    this.closeTimer = null;
+    this.loggedIn = false;
+    this.activeUntil = 0;
+    this.lingerUntil = 0;
+    this.lastSessionAt = 0;
+    this.lastStatus = 0;
   }
 
   start() {
     this.stopped = false;
-    this.connect();
+    this.open();
   }
 
   stop() {
     this.stopped = true;
     this.clearTimers();
-    if (this.sock) this.sock.destroy();
+    this.drop();
   }
 
   clearTimers() {
-    this.timers.forEach((t) => clearInterval(t));
-    this.timers = [];
+    clearTimeout(this.pollTimer);
+    clearTimeout(this.guardTimer);
+    clearTimeout(this.closeTimer);
+    clearInterval(this.hbTimer);
+    this.pollTimer = null;
+    this.guardTimer = null;
+    this.closeTimer = null;
+    this.hbTimer = null;
   }
 
-  connect() {
-    if (this.stopped) return;
-    if (this.sock && !this.sock.destroyed) {
-      this.log.debug('closing the previous connection before reconnecting');
-      this.sock.destroy();
-    }
-    this.log.debug('connecting to ' + this.host + ':' + TCP_PORT);
-    this.buf = Buffer.alloc(0);
-    this.sock = net.createConnection({ host: this.host, port: TCP_PORT });
-    this.sock.setNoDelay(true);
-    this.sock.setTimeout(15000);
+  // the socket is gone: forget it without scheduling anything
+  drop() {
+    const sock = this.sock;
+    this.sock = null;
+    this.loggedIn = false;
+    if (sock && !sock.destroyed) sock.destroy();
+  }
 
-    this.sock.on('connect', () => {
+  // how long to wait before the next session
+  nextDelay() {
+    return Date.now() < this.activeUntil ? this.activeMs : this.idleMs;
+  }
+
+  scheduleNext() {
+    if (this.stopped) return;
+    clearTimeout(this.pollTimer);
+    this.pollTimer = setTimeout(() => {
+      this.pollTimer = null;
+      this.open();
+    }, this.nextDelay());
+  }
+
+  // HomeKit is looking, or something was just changed: read again soon
+  wake() {
+    if (this.stopped) return;
+    this.activeUntil = Date.now() + this.activeForMs;
+    if (this.sock) return;
+    if (Date.now() - this.lastSessionAt < 5000) return;
+    clearTimeout(this.pollTimer);
+    this.pollTimer = null;
+    this.open();
+  }
+
+  open() {
+    if (this.stopped || this.sock) return;
+    this.lastSessionAt = Date.now();
+    this.buf = Buffer.alloc(0);
+    this.loggedIn = false;
+    this.freshPasscode = false;
+    this.log.debug('connecting to ' + this.host + ':' + this.port);
+    const sock = net.createConnection({ host: this.host, port: this.port });
+    this.sock = sock;
+    sock.setNoDelay(true);
+    sock.setTimeout(this.keepConnected ? 15000 : 8000);
+
+    sock.on('connect', () => {
       this.log.debug('connected, asking for the passcode');
       this.send(frame(0x0006));
     });
-    this.sock.on('data', (d) => {
+    sock.on('data', (d) => {
       this.buf = Buffer.concat([this.buf, d]);
       this.buf = parseFrames(this.buf, (flag, cmd, p) => this.handle(cmd, p));
     });
-    this.sock.on('timeout', () => {
-      this.log.debug('socket idle, reconnecting');
-      this.sock.destroy();
+    sock.on('timeout', () => {
+      this.log.debug('socket idle, closing');
+      this.endSession();
     });
-    this.sock.on('error', (e) => this.log.debug('socket error: ' + e.message));
-    this.sock.on('close', () => {
-      this.clearTimers();
+    sock.on('error', (e) => this.log.debug('socket error: ' + e.message));
+    sock.on('close', () => {
+      if (this.sock !== sock) return;
+      this.sock = null;
+      this.loggedIn = false;
+      clearTimeout(this.guardTimer);
+      clearTimeout(this.closeTimer);
+      clearInterval(this.hbTimer);
+      this.guardTimer = null;
+      this.closeTimer = null;
+      this.hbTimer = null;
       if (this.stopped) return;
-      this.log.debug('connection closed, retrying in 5s');
-      const t = setTimeout(() => this.connect(), 5000);
-      this.timers.push(t);
+      this.log.debug('connection closed, next check in ' + Math.round(this.nextDelay() / 1000) + 's');
+      this.scheduleNext();
     });
+
+    if (!this.keepConnected) {
+      // a read never needs more than a moment: never leave the socket open
+      this.guardTimer = setTimeout(() => {
+        if (this.sock === sock) {
+          this.log.debug('session took too long, closing');
+          this.endSession();
+        }
+      }, 8000);
+    }
+  }
+
+  // close the session on purpose, then wait for the next check
+  endSession() {
+    if (!this.sock) {
+      this.scheduleNext();
+      return;
+    }
+    this.log.debug('closing the session');
+    clearTimeout(this.guardTimer);
+    clearTimeout(this.closeTimer);
+    clearInterval(this.hbTimer);
+    this.guardTimer = null;
+    this.closeTimer = null;
+    this.hbTimer = null;
+    this.drop();
+    this.scheduleNext();
   }
 
   send(buf) {
@@ -193,42 +285,59 @@ class Device {
           this.send(frame(0x0008, Buffer.concat([Buffer.from([0x00, this.passcode.length]), this.passcode])));
         } else {
           this.log.warn('device returned no passcode. Put the purifier into pairing mode, then restart Homebridge.');
+          this.endSession();
         }
         return;
       }
       this.passcode = Buffer.from(pc);
+      this.freshPasscode = true;
+      this.onPasscode(this.passcode);
       this.send(frame(0x0008, p.subarray(0, 2 + n)));
       return;
     }
     if (cmd === 0x0009) {
       if (p[0] !== 0) {
         this.log.warn('login refused by the purifier');
-        this.sock.destroy();
+        if (!this.freshPasscode && this.passcode) {
+          this.log.warn('the purifier did not hand out a passcode and refused the saved one: put it into pairing mode, then restart Homebridge');
+          this.passcode = null;
+          this.onPasscode(null);
+        }
+        this.endSession();
         return;
       }
-      this.log.debug('logged in');
+      this.loggedIn = true;
       if (this.online) {
-        this.log.debug('logged in again after a reconnect');
+        this.log.debug('logged in again');
       } else {
         this.online = true;
         this.onOnline();
       }
+      while (this.queue.length) this.send(this.queue.shift());
       this.send(frame(0x0090, Buffer.from([0x02])));
-      this.timers.push(setInterval(() => {
-        if (this.lastStatus && Date.now() - this.lastStatus > 30000) {
-          this.log.debug('no status for 30s, reconnecting');
-          this.sock.destroy();
-          return;
-        }
-        this.send(frame(0x0090, Buffer.from([0x02])));
-      }, this.pollMs));
-      this.timers.push(setInterval(() => this.send(frame(0x0015)), 10000));
+      if (this.keepConnected) {
+        this.hbTimer = setInterval(() => this.send(frame(0x0015)), 10000);
+        this.pollTimer = setInterval(() => {
+          if (this.lastStatus && Date.now() - this.lastStatus > 30000) {
+            this.log.debug('no status for 30s, reconnecting');
+            this.drop();
+            this.open();
+            return;
+          }
+          this.send(frame(0x0090, Buffer.from([0x02])));
+        }, this.idleMs);
+      }
       return;
     }
     if ((cmd === 0x0091 || cmd === 0x0094) && p.length >= 23) {
       this.lastStatus = Date.now();
       this.state = decode(p.subarray(1, 23));
       this.onStatus(this.state);
+      if (this.keepConnected) return;
+      // a control frame's reply can trail the status, so linger a moment before letting go
+      const wait = Math.max(50, this.lingerUntil - Date.now());
+      clearTimeout(this.closeTimer);
+      this.closeTimer = setTimeout(() => this.endSession(), wait);
       return;
     }
   }
@@ -237,7 +346,20 @@ class Device {
   write(flags, values) {
     const seq = Buffer.alloc(4);
     seq.writeUInt32BE(this.seq++ >>> 0);
-    this.send(frame(0x0093, Buffer.concat([seq, Buffer.from([0x01, flags]), Buffer.from(values)])));
+    const f = frame(0x0093, Buffer.concat([seq, Buffer.from([0x01, flags]), Buffer.from(values)]));
+    this.activeUntil = Date.now() + this.activeForMs;
+    this.lingerUntil = Date.now() + 1500;
+    if (this.loggedIn) {
+      this.send(f);
+      return;
+    }
+    this.queue.push(f);
+    if (this.queue.length > 4) this.queue.shift(); // only the newest changes matter
+    if (!this.sock) {
+      clearTimeout(this.pollTimer);
+      this.pollTimer = null;
+      this.open();
+    }
   }
 
   setSetpoint(celsius) {
@@ -316,11 +438,53 @@ class WisewellPlatform {
     this.buildAccessory();
     this.device = new Device(this.log, host, {
       pollInterval: this.config.pollInterval,
-      passcode: this.config.passcode ? Buffer.from(this.config.passcode, 'ascii') : null,
+      activeInterval: this.config.activeInterval,
+      activeSeconds: this.config.activeSeconds,
+      keepConnected: this.config.keepConnected === true,
+      passcode: this.config.passcode ? Buffer.from(this.config.passcode, 'ascii') : this.readSavedPasscode(),
+      onPasscode: (pc) => this.saveSavedPasscode(pc),
       onStatus: (s) => this.applyStatus(s),
       onOnline: () => this.log.info('purifier online'),
     });
     this.device.start();
+    this.log.info('reading the purifier every ' + (this.config.pollInterval || 120) +
+      's when idle, in short sessions that leave its cloud connection alone');
+  }
+
+  // the unit's passcode is kept on disk so a restart does not depend on it handing one out again
+  passcodePath() {
+    try {
+      return this.api.user.storagePath() + '/wisewell-passcode.json';
+    } catch (e) {
+      return null;
+    }
+  }
+
+  readSavedPasscode() {
+    const file = this.passcodePath();
+    if (!file) return null;
+    try {
+      const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (saved && typeof saved.passcode === 'string' && saved.passcode.length >= 10) {
+        this.log.debug('using the passcode saved from a previous run');
+        return Buffer.from(saved.passcode, 'ascii');
+      }
+    } catch (e) { /* no saved passcode yet */ }
+    return null;
+  }
+
+  saveSavedPasscode(pc) {
+    const file = this.passcodePath();
+    if (!file) return;
+    try {
+      if (pc) {
+        fs.writeFileSync(file, JSON.stringify({ passcode: pc.toString('ascii') }) + '\n');
+      } else if (fs.existsSync(file)) {
+        fs.unlinkSync(file);
+      }
+    } catch (e) {
+      this.log.debug('could not save the passcode: ' + e.message);
+    }
   }
 
   // earlier versions could rename the accessory to TDS <in>-<out>; put the plain name back
@@ -364,6 +528,20 @@ class WisewellPlatform {
     return s;
   }
 
+  // HomeKit asking for a value is a good moment to read the purifier again
+  watch(service, characteristic) {
+    if (!service || !characteristic) return;
+    try {
+      const ch = service.getCharacteristic(characteristic);
+      ch.onGet(() => {
+        if (this.device) this.device.wake();
+        return ch.value;
+      });
+    } catch (e) {
+      this.log.debug('could not add a refresh hook');
+    }
+  }
+
   buildAccessory() {
     const S = this.hap.Service;
     const C = this.hap.Characteristic;
@@ -389,10 +567,12 @@ class WisewellPlatform {
     if (presets) {
       const old = acc.getServiceById(S.Thermostat, 'setpoint');
       if (old) acc.removeService(old);
-      this.svc(acc, S.TemperatureSensor, 'Hot Water Setpoint', 'setpoint');
+      const ts = this.svc(acc, S.TemperatureSensor, 'Hot Water Setpoint', 'setpoint');
+      this.watch(ts, C.CurrentTemperature);
       [70, 85, 95].forEach((celsius) => {
         const sw = this.svc(acc, S.Switch, 'Hot ' + celsius, 'preset' + celsius);
         sw.getCharacteristic(C.On).onSet((v) => this.onPreset(celsius, v, sw));
+        this.watch(sw, C.On);
       });
     } else if (control) {
       [70, 85, 95].forEach((celsius) => {
@@ -411,15 +591,20 @@ class WisewellPlatform {
         .onSet((v) => this.device && this.device.setSetpoint(v));
       th.updateCharacteristic(C.TargetHeatingCoolingState, 1);
       th.updateCharacteristic(C.CurrentHeatingCoolingState, 1);
+      this.watch(th, C.CurrentTemperature);
       const old = acc.getServiceById(S.TemperatureSensor, 'setpoint');
       if (old) acc.removeService(old);
     } else {
-      this.svc(acc, S.TemperatureSensor, 'Hot Water Setpoint', 'setpoint');
+      const ts = this.svc(acc, S.TemperatureSensor, 'Hot Water Setpoint', 'setpoint');
+      this.watch(ts, C.CurrentTemperature);
       const old = acc.getServiceById(S.Thermostat, 'setpoint');
       if (old) acc.removeService(old);
     }
 
-    [1, 2, 3].forEach((n) => this.svc(acc, S.FilterMaintenance, 'Filter ' + n, 'f' + n));
+    [1, 2, 3].forEach((n) => {
+      const fm = this.svc(acc, S.FilterMaintenance, 'Filter ' + n, 'f' + n);
+      this.watch(fm, C.FilterLifeLevel);
+    });
 
     // TDS carrier. HomeKit has no TDS characteristic, so the reading rides on a
     // standard sensor type and each type surfaces in the Home app differently.
@@ -436,6 +621,8 @@ class WisewellPlatform {
       const svc = this.svc(acc, carriers[tdsAs], which + ' TDS ppm', sub);
       if (tdsAs === 'co2') svc.updateCharacteristic(C.CarbonDioxideDetected, 0);
       if (tdsAs === 'airquality') svc.updateCharacteristic(C.AirQuality, 0);
+      const reading = { light: C.CurrentAmbientLightLevel, co2: C.CarbonDioxideLevel, airquality: C.AirQuality }[tdsAs];
+      this.watch(svc, reading);
     });
 
     // the fault code has no sensible HomeKit home, and the vendor app shows it
@@ -450,6 +637,7 @@ class WisewellPlatform {
       ['Small', 'Medium', 'Large'].forEach((label, i) => {
         const cup = this.svc(acc, S.Switch, 'Cup ' + label, 'cup' + i);
         cup.getCharacteristic(C.On).onSet((v) => this.onCup(i, v, cup));
+        this.watch(cup, C.On);
       });
     } else {
       [0, 1, 2].forEach((i) => {

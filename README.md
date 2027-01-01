@@ -42,8 +42,15 @@ The plugin discovers the purifier by UDP broadcast on port 12414, then opens a s
 TCP 12416: passcode handshake, login, status request, and control frames. Nothing is sent
 anywhere else. There is no account, no token and no telemetry.
 
-The purifier does not push state, so the plugin asks for status on an interval (3 seconds by
-default). HomeKit trails the physical panel by up to that interval.
+Each read is a short session: connect, log in, ask for the status, close again. The plugin does
+not sit on the connection. The unit's Wi-Fi module carries this traffic and its link to
+Wisewell's cloud, and a local client that never lets go can leave the unit off that cloud, which
+shows up as the Wisewell app reporting it offline. If that happens, raise `pollInterval`: the
+unit gets more quiet time and HomeKit control still works.
+
+The purifier does not push state, so the plugin asks for status on an interval: 120 seconds when
+nothing is looking, and every 15 seconds for two minutes after the Home app asks for a value or
+you change a setting. HomeKit trails the physical panel by up to the current interval.
 
 ## Install
 
@@ -62,7 +69,10 @@ npm install -g homebridge-wisewell
 | --- | --- | --- |
 | `name` | `Wisewell` | accessory name |
 | `host` | auto | purifier IP. Leave blank to find it by broadcast; set it if discovery fails or the address changes |
-| `pollInterval` | `3` | seconds between status requests |
+| `pollInterval` | `120` | seconds between checks when nothing is asking. Raise it to `900` if the Wisewell app shows the unit offline |
+| `activeInterval` | `15` | seconds between checks while the Home app is open, or just after a change |
+| `activeSeconds` | `120` | how long those faster checks last |
+| `keepConnected` | `false` | hold the local connection open instead of closing it after each read. Not recommended: it can leave the unit off its cloud service |
 | `showTds` | `true` | set `false` to hide the two TDS services |
 | `tdsAs` | `light` | `light`, `co2` or `airquality`, see above |
 | `setpointAs` | `thermostat` | `thermostat` for the dial, `presets` for switches at 70, 85 and 95 |
@@ -76,7 +86,9 @@ npm install -g homebridge-wisewell
       "platform": "Wisewell",
       "name": "Wisewell",
       "host": "192.168.1.50",
-      "pollInterval": 3,
+      "pollInterval": 120,
+      "activeInterval": 15,
+      "activeSeconds": 120,
       "tdsAs": "light",
       "setpointAs": "thermostat",
       "enableControl": true
@@ -159,6 +171,10 @@ Useful if you are filing an issue or reading a packet capture.
   point isolation block the discovery broadcast.
 - `device returned no passcode`: put the purifier into pairing mode, restart Homebridge, and
   the plugin will fetch a fresh passcode.
+- `the Wisewell app shows the purifier offline`: the unit has dropped its link to Wisewell's
+  cloud while HomeKit still works, because it carries both over the same Wi-Fi module. The plugin
+  closes its connection after every read to leave room for the cloud; if the app still loses the
+  unit, raise `pollInterval` to `900` and power-cycle the purifier so it re-registers.
 - Turn on Homebridge debug logging to see the session and each status frame.
 
 ## License

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.0
+- The plugin no longer holds one long-lived connection to the purifier. Each read is a short
+  session: connect, log in, ask for the status, close again. A local connection that never closes
+  can leave the unit off its own cloud service, which the Wisewell app shows as the unit offline
+- `pollInterval` now means the gap between those short reads, and defaults to 120 seconds instead
+  of a status request every 3 seconds
+- New `activeInterval` (15 seconds) and `activeSeconds` (120 seconds): when the Home app asks for
+  a value, or you change a setting, the plugin reads the purifier more often for a short while
+- New `keepConnected` setting, off by default, brings back the old always-open connection
+- A read that gets no answer is closed after 8 seconds and tried again on the next check
+- Control changes still go out at once: if no session is open, one is opened for the write
+
 ## 0.6.7
 - Publishing now happens from a GitHub release, the same way as the other two plugins, instead of a
   manual `npm publish` from a laptop. No behaviour changes
