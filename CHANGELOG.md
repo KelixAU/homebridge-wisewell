@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0
+- The defaults are now the timings that held the unit's cloud link on a real purifier, instead of
+  the first guesses: `pollInterval` 902 seconds, `activeInterval` 30 seconds, `activeSeconds` 300
+  seconds. Existing configs keep whatever they have; only a fresh install gets these
+- A `funding` field in `package.json` with the Bitcoin address published in the DPIShield README.
+  The plugin is Certified by Homebridge, so the Homebridge UI shows its Donate button
+- Nothing else changed: short sessions, the read-only default, the control switch and the
+  troubleshooting behaviour are as they were in 0.7.0
+
 ## 0.7.0
 - The plugin no longer holds one long-lived connection to the purifier. Each read is a short
   session: connect, log in, ask for the status, close again. A local connection that never closes

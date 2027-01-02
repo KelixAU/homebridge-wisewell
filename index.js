@@ -120,9 +120,9 @@ class Device {
     this.log = log;
     this.host = host;
     this.port = opts.port || TCP_PORT;
-    this.idleMs = Math.max(5, opts.pollInterval || 120) * 1000;
-    this.activeMs = Math.max(5, opts.activeInterval || 15) * 1000;
-    const activeSeconds = opts.activeSeconds === undefined ? 120 : opts.activeSeconds;
+    this.idleMs = Math.max(5, opts.pollInterval || 902) * 1000;
+    this.activeMs = Math.max(5, opts.activeInterval || 30) * 1000;
+    const activeSeconds = opts.activeSeconds === undefined ? 300 : opts.activeSeconds;
     this.activeForMs = Math.max(0, activeSeconds) * 1000;
     this.keepConnected = !!opts.keepConnected;
     this.onStatus = opts.onStatus || (() => {});
@@ -447,7 +447,7 @@ class WisewellPlatform {
       onOnline: () => this.log.info('purifier online'),
     });
     this.device.start();
-    this.log.info('reading the purifier every ' + (this.config.pollInterval || 120) +
+    this.log.info('reading the purifier every ' + (this.config.pollInterval || 902) +
       's when idle, in short sessions that leave its cloud connection alone');
   }
 

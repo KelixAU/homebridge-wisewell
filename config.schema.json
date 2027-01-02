@@ -22,15 +22,15 @@
       "pollInterval": {
         "title": "Check interval when idle (seconds)",
         "type": "integer",
-        "default": 120,
+        "default": 902,
         "minimum": 30,
         "maximum": 3600,
-        "description": "How often the plugin reads the purifier when nothing is asking. Each read is a short connection that is closed straight afterwards, so the unit keeps its link to the Wisewell app. Raise it to 900 if the app shows the unit offline."
+        "description": "How often the plugin reads the purifier when nothing is asking. Each read is a short connection that is closed straight afterwards, so the unit keeps its link to the Wisewell app. The default is the interval that held the cloud link on a real unit; lower it only if you want faster updates and the app stays online."
       },
       "activeInterval": {
         "title": "Check interval while the Home app is open (seconds)",
         "type": "integer",
-        "default": 15,
+        "default": 30,
         "minimum": 5,
         "maximum": 120,
         "description": "When the Home app asks for a reading, or you change a setting, the plugin reads the purifier this often for a short while, then goes back to the idle interval."
@@ -38,7 +38,7 @@
       "activeSeconds": {
         "title": "How long the faster checks last (seconds)",
         "type": "integer",
-        "default": 120,
+        "default": 300,
         "minimum": 0,
         "maximum": 600
       },
